@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exam Practice Timer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 500px;
+            width: 100%;
+            text-align: center;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+
+        .subtitle {
+            color: #777;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .timer-display {
+            font-size: 72px;
+            font-weight: bold;
+            color: #667eea;
+            margin: 40px 0;
+            font-family: 'Courier New', monospace;
+            min-height: 100px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #f8f9fa;
+            border-radius: 15px;
+            border: 2px solid #e9ecef;
+        }
+
+        .input-group {
+            margin-bottom: 30px;
+        }
+
+        label {
+            display: block;
+            color: #555;
+            font-weight: 600;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        button {
+            flex: 1;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-start {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-start:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-start:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-reset {
+            background: #e9ecef;
+            color: #333;
+        }
+
+        .btn-reset:hover:not(:disabled) {
+            background: #dee2e6;
+            transform: translateY(-2px);
+        }
+
+        .btn-reset:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .status {
+            margin-top: 30px;
+            padding: 15px;
+            border-radius: 8px;
+            font-weight: 600;
+            min-height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .status.idle {
+            background: #e7f5ff;
+            color: #0066cc;
+            display: none;
+        }
+
+        .status.running {
+            background: #fff3e0;
+            color: #ff6d00;
+        }
+
+        .status.finished {
+            background: #f0f9ff;
+            color: #22863a;
+        }
+
+        .status.alert {
+            background: #ffe0e0;
+            color: #c1130a;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.7;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .container {
+                padding: 25px;
+            }
+
+            h1 {
+                font-size: 24px;
+            }
+
+            .timer-display {
+                font-size: 56px;
+                margin: 30px 0;
+            }
+
+            button {
+                padding: 10px 15px;
+                font-size: 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>⏰ Exam Practice Timer</h1>
+        <p class="subtitle">Track your exam duration</p>
+
+        <div class="timer-display" id="timerDisplay">00:00</div>
+
+        <div class="input-group">
+            <label for="minutesInput">Exam Duration (minutes)</label>
+            <input 
+                type="number" 
+                id="minutesInput" 
+                placeholder="Enter duration..." 
+                min="1" 
+                max="300"
+                disabled
+            >
+        </div>
+
+        <div class="button-group">
+            <button class="btn-start" id="startBtn" onclick="startTimer()">Start</button>
+            <button class="btn-reset" id="resetBtn" onclick="resetTimer()">Reset</button>
+        </div>
+
+        <div class="status idle" id="status"></div>
+    </div>
+
+    <script>
+        let timerInterval = null;
+        let totalSeconds = 0;
+        let remainingSeconds = 0;
+        let isRunning = false;
+
+        const input = document.getElementById('minutesInput');
+        const timerDisplay = document.getElementById('timerDisplay');
+        const startBtn = document.getElementById('startBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const status = document.getElementById('status');
+
+        input.disabled = false;
+
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        function updateDisplay() {
+            timerDisplay.textContent = formatTime(remainingSeconds);
+        }
+
+        function startTimer() {
+            if (!isRunning && input.value) {
+                const minutes = parseInt(input.value);
+                if (minutes > 0) {
+                    totalSeconds = minutes * 60;
+                    remainingSeconds = totalSeconds;
+                    isRunning = true;
+
+                    input.disabled = true;
+                    startBtn.disabled = true;
+                    resetBtn.disabled = false;
+
+                    status.className = 'status running';
+                    status.textContent = '⏱️ Timer running...';
+
+                    timerInterval = setInterval(() => {
+                        remainingSeconds--;
+                        updateDisplay();
+
+                        if (remainingSeconds <= 0) {
+                            clearInterval(timerInterval);
+                            isRunning = false;
+                            finishTimer();
+                        } else if (remainingSeconds <= 60) {
+                            status.className = 'status alert';
+                            status.textContent = '⚠️ Less than 1 minute left!';
+                        }
+                    }, 1000);
+
+                    updateDisplay();
+                }
+            }
+        }
+
+        function finishTimer() {
+            input.disabled = false;
+            startBtn.disabled = false;
+            resetBtn.disabled = false;
+
+            timerDisplay.textContent = '00:00';
+            status.className = 'status finished';
+            status.textContent = '✅ Time\'s up! Stop writing!';
+            
+            // Optional: Play a sound or notification
+            playNotification();
+        }
+
+        function resetTimer() {
+            clearInterval(timerInterval);
+            isRunning = false;
+            totalSeconds = 0;
+            remainingSeconds = 0;
+
+            input.value = '';
+            input.disabled = false;
+            timerDisplay.textContent = '00:00';
+            startBtn.disabled = false;
+            resetBtn.disabled = false;
+            status.className = 'status idle';
+            status.textContent = '';
+        }
+
+        function playNotification() {
+            // Create a simple beep sound using Web Audio API
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+
+                oscillator.frequency.value = 800;
+                oscillator.type = 'sine';
+
+                gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.5);
+            } catch (e) {
+                // Fallback: browser doesn't support Web Audio API
+                console.log('Audio notification not available');
+            }
+        }
+
+        // Allow Enter key to start timer
+        input.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                startTimer();
+            }
+        });
+    </script>
+</body>
+</html>
